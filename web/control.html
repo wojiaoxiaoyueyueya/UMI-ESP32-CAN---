@@ -1,0 +1,1005 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ESP32-S3 CAN 夹爪控制台</title>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --panel: #ffffff;
+      --panel-2: #eef3f8;
+      --ink: #17202a;
+      --muted: #657286;
+      --line: #d8e0ea;
+      --accent: #0f766e;
+      --accent-2: #2563eb;
+      --danger: #b42318;
+      --warn: #b45309;
+      --ok: #15803d;
+      --shadow: 0 14px 34px rgba(27, 39, 60, .10);
+      --radius: 8px;
+      font-family: "Microsoft YaHei", "Segoe UI", Arial, sans-serif;
+      color: var(--ink);
+      background: var(--bg);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        linear-gradient(180deg, rgba(255,255,255,.86), rgba(245,247,251,.95)),
+        repeating-linear-gradient(90deg, rgba(15,118,110,.05) 0 1px, transparent 1px 80px);
+    }
+
+    button, input, select, textarea { font: inherit; }
+
+    .app {
+      width: min(1420px, calc(100vw - 32px));
+      margin: 0 auto;
+      padding: 18px 0 28px;
+    }
+
+    .topbar {
+      display: grid;
+      grid-template-columns: minmax(260px, 1fr) auto;
+      align-items: center;
+      gap: 16px;
+      padding: 14px 0 18px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 24px;
+      line-height: 1.2;
+      font-weight: 720;
+      letter-spacing: 0;
+    }
+
+    .subtitle {
+      margin-top: 5px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(320px, 410px) minmax(0, 1fr) minmax(330px, 430px);
+      gap: 14px;
+      align-items: start;
+    }
+
+    .stack {
+      display: grid;
+      gap: 14px;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .panel-head {
+      min-height: 44px;
+      padding: 11px 13px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #fbfcfe;
+    }
+
+    .panel-title {
+      margin: 0;
+      font-size: 15px;
+      line-height: 1.25;
+      font-weight: 700;
+    }
+
+    .panel-body {
+      padding: 13px;
+    }
+
+    .status-line {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #9aa5b1;
+      box-shadow: 0 0 0 3px rgba(154,165,177,.15);
+    }
+
+    .dot.ok {
+      background: var(--ok);
+      box-shadow: 0 0 0 3px rgba(21,128,61,.16);
+    }
+
+    .dot.warn {
+      background: var(--warn);
+      box-shadow: 0 0 0 3px rgba(180,83,9,.16);
+    }
+
+    .dot.bad {
+      background: var(--danger);
+      box-shadow: 0 0 0 3px rgba(180,35,24,.16);
+    }
+
+    .btn {
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--ink);
+      height: 36px;
+      padding: 0 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-width: 36px;
+      transition: border-color .15s, background .15s, transform .05s;
+    }
+
+    .btn:hover { border-color: #a7b4c4; background: #f9fbfd; }
+    .btn:active { transform: translateY(1px); }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn.blue { background: var(--accent-2); border-color: var(--accent-2); color: #fff; }
+    .btn.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+    .btn.ghost { background: transparent; }
+    .btn:disabled { opacity: .48; cursor: not-allowed; transform: none; }
+
+    .btn.icon {
+      width: 36px;
+      padding: 0;
+      font-weight: 800;
+    }
+
+    .field {
+      display: grid;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    label {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 650;
+    }
+
+    input[type="number"], input[type="text"], select {
+      width: 100%;
+      height: 38px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 0 10px;
+      background: #fff;
+      color: var(--ink);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .row.tight { gap: 6px; }
+    .row > .grow { flex: 1 1 160px; }
+
+    .seg {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 7px;
+    }
+
+    .seg.three { grid-template-columns: repeat(3, 1fr); }
+    .seg.four { grid-template-columns: repeat(4, 1fr); }
+
+    .readouts {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .readout {
+      background: var(--panel-2);
+      border: 1px solid #e0e7ef;
+      border-radius: 7px;
+      padding: 10px;
+      min-height: 66px;
+    }
+
+    .readout .name {
+      color: var(--muted);
+      font-size: 12px;
+      margin-bottom: 6px;
+    }
+
+    .readout .value {
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 20px;
+      line-height: 1.2;
+      font-weight: 700;
+      word-break: break-word;
+    }
+
+    .can-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .meter {
+      position: relative;
+      height: 18px;
+      border-radius: 5px;
+      background: #dbe4ee;
+      overflow: hidden;
+      border: 1px solid #cfdae7;
+    }
+
+    .meter > span {
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 0%;
+      background: linear-gradient(90deg, #0f766e, #22c55e);
+      transition: width .18s ease;
+    }
+
+    .position-display {
+      display: grid;
+      gap: 10px;
+      padding: 14px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: #fbfcfe;
+    }
+
+    .position-main {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 12px;
+      align-items: end;
+    }
+
+    .big-number {
+      font-family: Consolas, "Courier New", monospace;
+      font-size: clamp(34px, 5vw, 64px);
+      line-height: 1;
+      font-weight: 760;
+      letter-spacing: 0;
+    }
+
+    .unit {
+      color: var(--muted);
+      font-size: 14px;
+      padding-bottom: 7px;
+    }
+
+    .travel {
+      height: 24px;
+      border-radius: 6px;
+      background:
+        linear-gradient(90deg, rgba(37,99,235,.12), rgba(15,118,110,.18)),
+        #eef3f8;
+      border: 1px solid #cfdae7;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .travel .fill {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, #2563eb, #0f766e);
+      transition: width .18s ease;
+    }
+
+    .travel .mark {
+      position: absolute;
+      top: -1px;
+      bottom: -1px;
+      width: 2px;
+      background: rgba(23,32,42,.7);
+      left: 0%;
+    }
+
+    .command-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .command-grid .btn {
+      min-width: 0;
+      padding-inline: 8px;
+    }
+
+    .log {
+      height: 405px;
+      overflow: auto;
+      background: #0e1726;
+      color: #d8e4f8;
+      padding: 10px;
+      font: 12px/1.55 Consolas, "Courier New", monospace;
+      white-space: pre-wrap;
+      border-radius: 6px;
+    }
+
+    .log .rx { color: #86efac; }
+    .log .tx { color: #93c5fd; }
+    .log .cmd { color: #fcd34d; }
+    .log .err { color: #fca5a5; }
+    .log .sys { color: #c4b5fd; }
+
+    .terminal {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .hint {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .warnbox {
+      border: 1px solid #f5d0a9;
+      background: #fff7ed;
+      color: #7c2d12;
+      border-radius: 7px;
+      padding: 10px;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .kbd {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 22px;
+      height: 22px;
+      padding: 0 6px;
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      border-radius: 5px;
+      font: 12px Consolas, "Courier New", monospace;
+      color: #334155;
+    }
+
+    @media (max-width: 1120px) {
+      .grid { grid-template-columns: 1fr 1fr; }
+      .stack.log-stack { grid-column: 1 / -1; }
+    }
+
+    @media (max-width: 760px) {
+      .app { width: min(100vw - 18px, 1420px); padding-top: 10px; }
+      .topbar { grid-template-columns: 1fr; }
+      .toolbar { justify-content: start; }
+      .grid { grid-template-columns: 1fr; }
+      .command-grid { grid-template-columns: repeat(2, 1fr); }
+      .readouts { grid-template-columns: 1fr; }
+      .can-grid { grid-template-columns: 1fr; }
+      .position-main { grid-template-columns: 1fr; }
+      .unit { padding-bottom: 0; }
+      .log { height: 320px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div>
+        <h1>ESP32-S3 CAN 夹爪控制台</h1>
+        <div class="subtitle">Web Serial 连接 CH340 串口，控制 GPIO4/GPIO5 上的 CAN 收发器</div>
+      </div>
+      <div class="toolbar">
+        <div class="status-line"><span id="portDot" class="dot"></span><span id="portState">未连接</span></div>
+        <button id="connectBtn" class="btn primary">连接串口</button>
+        <button id="disconnectBtn" class="btn" disabled>断开</button>
+      </div>
+    </header>
+
+    <section class="grid">
+      <div class="stack">
+        <section class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">连接</h2>
+            <span class="hint">Chrome / Edge</span>
+          </div>
+          <div class="panel-body">
+            <div class="field">
+              <label for="baudRate">串口波特率</label>
+              <select id="baudRate">
+                <option value="115200" selected>115200</option>
+                <option value="230400">230400</option>
+                <option value="460800">460800</option>
+                <option value="921600">921600</option>
+              </select>
+            </div>
+            <div class="seg">
+              <button class="btn" data-command="help">help</button>
+              <button class="btn" data-command="status">status</button>
+            </div>
+            <div style="height:8px"></div>
+            <div class="seg">
+              <button id="rxOnBtn" class="btn" data-command="rxlog on">RX 开</button>
+              <button id="rxOffBtn" class="btn" data-command="rxlog off">RX 关</button>
+            </div>
+            <div style="height:8px"></div>
+            <div class="seg">
+              <button class="btn" data-command="txlog on">TX 开</button>
+              <button class="btn" data-command="txlog off">TX 关</button>
+            </div>
+            <div class="warnbox" style="margin-top:12px">
+              动作测试先用小角度，确认方向和机械空间后再执行大行程。
+            </div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">CAN 状态</h2>
+            <div class="status-line"><span id="canDot" class="dot"></span><span id="canText">未知</span></div>
+          </div>
+          <div class="panel-body">
+            <div class="can-grid">
+              <div class="readout">
+                <div class="name">state</div>
+                <div id="canState" class="value">--</div>
+              </div>
+              <div class="readout">
+                <div class="name">tx_error</div>
+                <div id="txError" class="value">--</div>
+              </div>
+              <div class="readout">
+                <div class="name">rx_error</div>
+                <div id="rxError" class="value">--</div>
+              </div>
+            </div>
+            <div style="height:8px"></div>
+            <div class="can-grid">
+              <div class="readout">
+                <div class="name">bus_error</div>
+                <div id="busError" class="value">--</div>
+              </div>
+              <div class="readout">
+                <div class="name">total_rx</div>
+                <div id="totalRx" class="value">--</div>
+              </div>
+              <div class="readout">
+                <div class="name">motor id</div>
+                <div id="motorId" class="value">0x015</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">零点与安全</h2>
+          </div>
+          <div class="panel-body">
+            <div class="seg">
+              <button class="btn" data-command="clear">清错</button>
+              <button class="btn" data-command="stop">停止</button>
+            </div>
+            <div style="height:8px"></div>
+            <div class="seg">
+              <button class="btn danger" data-command="halt">刹车</button>
+              <button class="btn" data-command="find_zero">找零</button>
+            </div>
+            <div style="height:8px"></div>
+            <button class="btn" style="width:100%" data-command="zero">设当前位置为零点</button>
+          </div>
+        </section>
+      </div>
+
+      <div class="stack">
+        <section class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">位置控制</h2>
+            <button class="btn" data-command="query_pos">查询位置</button>
+          </div>
+          <div class="panel-body">
+            <div class="position-display">
+              <div class="position-main">
+                <div>
+                  <div class="hint">当前位置</div>
+                  <div id="posValue" class="big-number">--</div>
+                </div>
+                <div class="unit">deg</div>
+              </div>
+              <div class="travel">
+                <div id="travelFill" class="fill"></div>
+                <div id="targetMark" class="mark"></div>
+              </div>
+              <div class="hint">行程映射：0 到 4500 deg</div>
+            </div>
+
+            <div style="height:14px"></div>
+            <div class="field">
+              <label for="posSlider">目标位置</label>
+              <input id="posSlider" type="range" min="0" max="4500" step="10" value="0">
+            </div>
+            <div class="row">
+              <input id="posInput" class="grow" type="number" min="0" max="4500" step="10" value="0">
+              <button id="sendPosBtn" class="btn primary">发送位置</button>
+            </div>
+
+            <div style="height:12px"></div>
+            <div class="row">
+              <div class="field grow" style="margin:0">
+                <label for="speedInput">速度 rpm</label>
+                <input id="speedInput" type="number" min="0" step="1" value="25">
+              </div>
+              <div class="field grow" style="margin:0">
+                <label for="currentInput">电流 A</label>
+                <input id="currentInput" type="number" min="0" step="0.1" value="5">
+              </div>
+            </div>
+
+            <div style="height:12px"></div>
+            <div class="command-grid">
+              <button class="btn" data-pos="0">0</button>
+              <button class="btn" data-pos="100">100</button>
+              <button class="btn" data-pos="500">500</button>
+              <button class="btn" data-pos="1000">1000</button>
+              <button class="btn" data-pos="2250">2250</button>
+              <button class="btn" data-pos="4500">4500</button>
+              <button class="btn blue" data-command="open">打开</button>
+              <button class="btn blue" data-command="close">闭合</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">状态反馈</h2>
+            <div class="row tight">
+              <button class="btn" data-command="query_speed">速度</button>
+              <button class="btn" data-command="query_current">电流</button>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="readouts">
+              <div class="readout">
+                <div class="name">速度</div>
+                <div id="velValue" class="value">-- rpm</div>
+              </div>
+              <div class="readout">
+                <div class="name">电流</div>
+                <div id="curValue" class="value">-- A</div>
+              </div>
+              <div class="readout">
+                <div class="name">电机温度</div>
+                <div id="motorTemp" class="value">-- C</div>
+              </div>
+              <div class="readout">
+                <div class="name">MOS 温度</div>
+                <div id="mosTemp" class="value">-- C</div>
+              </div>
+            </div>
+            <div style="height:10px"></div>
+            <div class="readout">
+              <div class="name">错误码</div>
+              <div id="errValue" class="value">0x00</div>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">速度 / 电流</h2>
+          </div>
+          <div class="panel-body">
+            <div class="row">
+              <input id="speedCmdInput" class="grow" type="number" step="1" value="5">
+              <button id="sendSpeedBtn" class="btn">速度模式</button>
+              <button class="btn" data-command="speed 0">速度停</button>
+            </div>
+            <div style="height:8px"></div>
+            <div class="row">
+              <input id="currentCmdInput" class="grow" type="number" step="0.1" value="0.5">
+              <button id="sendCurrentBtn" class="btn">电流模式</button>
+              <button class="btn" data-command="current 0">电流停</button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="stack log-stack">
+        <section class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">串口日志</h2>
+            <div class="row tight">
+              <button id="clearLogBtn" class="btn icon" title="清空日志">C</button>
+              <button id="copyLogBtn" class="btn icon" title="复制日志">⧉</button>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div id="log" class="log"></div>
+            <div class="terminal">
+              <input id="manualCommand" type="text" placeholder="输入任意串口命令，例如 raw 7FF FF FF 00 82">
+              <button id="manualSendBtn" class="btn primary">发送</button>
+            </div>
+            <div class="hint" style="margin-top:8px">
+              快捷键：<span class="kbd">Enter</span> 发送输入框命令，<span class="kbd">Esc</span> 发送 halt。
+            </div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">原始 CAN</h2>
+          </div>
+          <div class="panel-body">
+            <div class="seg three">
+              <button class="btn" data-command="raw 7FF FF FF 00 82">查 ID</button>
+              <button class="btn" data-command="tx 15 E0 01">查位置</button>
+              <button class="btn" data-command="min_limit">极限测试</button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const els = {
+      connectBtn: document.getElementById('connectBtn'),
+      disconnectBtn: document.getElementById('disconnectBtn'),
+      baudRate: document.getElementById('baudRate'),
+      portDot: document.getElementById('portDot'),
+      portState: document.getElementById('portState'),
+      canDot: document.getElementById('canDot'),
+      canText: document.getElementById('canText'),
+      canState: document.getElementById('canState'),
+      txError: document.getElementById('txError'),
+      rxError: document.getElementById('rxError'),
+      busError: document.getElementById('busError'),
+      totalRx: document.getElementById('totalRx'),
+      motorId: document.getElementById('motorId'),
+      posValue: document.getElementById('posValue'),
+      velValue: document.getElementById('velValue'),
+      curValue: document.getElementById('curValue'),
+      motorTemp: document.getElementById('motorTemp'),
+      mosTemp: document.getElementById('mosTemp'),
+      errValue: document.getElementById('errValue'),
+      travelFill: document.getElementById('travelFill'),
+      targetMark: document.getElementById('targetMark'),
+      posSlider: document.getElementById('posSlider'),
+      posInput: document.getElementById('posInput'),
+      speedInput: document.getElementById('speedInput'),
+      currentInput: document.getElementById('currentInput'),
+      sendPosBtn: document.getElementById('sendPosBtn'),
+      speedCmdInput: document.getElementById('speedCmdInput'),
+      sendSpeedBtn: document.getElementById('sendSpeedBtn'),
+      currentCmdInput: document.getElementById('currentCmdInput'),
+      sendCurrentBtn: document.getElementById('sendCurrentBtn'),
+      log: document.getElementById('log'),
+      clearLogBtn: document.getElementById('clearLogBtn'),
+      copyLogBtn: document.getElementById('copyLogBtn'),
+      manualCommand: document.getElementById('manualCommand'),
+      manualSendBtn: document.getElementById('manualSendBtn'),
+    };
+
+    let port;
+    let reader;
+    let writer;
+    let readBuffer = '';
+    let connected = false;
+    let lastStatusAt = 0;
+
+    function setConnected(isConnected) {
+      connected = isConnected;
+      els.connectBtn.disabled = isConnected;
+      els.disconnectBtn.disabled = !isConnected;
+      els.baudRate.disabled = isConnected;
+      els.portDot.className = 'dot ' + (isConnected ? 'ok' : '');
+      els.portState.textContent = isConnected ? '已连接' : '未连接';
+      document.querySelectorAll('[data-command], #sendPosBtn, #sendSpeedBtn, #sendCurrentBtn, #manualSendBtn')
+        .forEach(btn => btn.disabled = !isConnected);
+    }
+
+    function appendLog(text, type = '') {
+      const line = document.createElement('div');
+      line.className = type;
+      line.textContent = text;
+      els.log.appendChild(line);
+      els.log.scrollTop = els.log.scrollHeight;
+      while (els.log.childElementCount > 800) {
+        els.log.removeChild(els.log.firstChild);
+      }
+    }
+
+    function classifyLine(line) {
+      if (line.startsWith('[RX]')) return 'rx';
+      if (line.startsWith('[TX]')) return 'tx';
+      if (line.startsWith('[CMD]')) return 'cmd';
+      if (/failed|error|err=/i.test(line)) return 'err';
+      if (line.startsWith('[AUTO]') || line.startsWith('[CAN]') || line.startsWith('[LOG]')) return 'sys';
+      return '';
+    }
+
+    async function connectSerial() {
+      if (!('serial' in navigator)) {
+        appendLog('当前浏览器不支持 Web Serial。请使用 Chrome 或 Edge。', 'err');
+        return;
+      }
+      try {
+        port = await navigator.serial.requestPort();
+        await port.open({ baudRate: Number(els.baudRate.value) });
+        writer = port.writable.getWriter();
+        setConnected(true);
+        appendLog('串口已连接', 'sys');
+        readLoop();
+        await sendCommand('status');
+      } catch (err) {
+        appendLog('连接失败: ' + err.message, 'err');
+        setConnected(false);
+      }
+    }
+
+    async function disconnectSerial() {
+      try {
+        if (reader) {
+          await reader.cancel();
+          reader.releaseLock();
+          reader = null;
+        }
+        if (writer) {
+          writer.releaseLock();
+          writer = null;
+        }
+        if (port) {
+          await port.close();
+          port = null;
+        }
+      } catch (err) {
+        appendLog('断开时出错: ' + err.message, 'err');
+      } finally {
+        setConnected(false);
+        appendLog('串口已断开', 'sys');
+      }
+    }
+
+    async function readLoop() {
+      const decoder = new TextDecoder();
+      try {
+        reader = port.readable.getReader();
+        while (connected) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          if (!value) continue;
+          readBuffer += decoder.decode(value, { stream: true });
+          let index;
+          while ((index = readBuffer.search(/\r?\n/)) >= 0) {
+            const rawLine = readBuffer.slice(0, index).replace(/\r$/, '');
+            readBuffer = readBuffer.slice(index + (readBuffer[index] === '\r' && readBuffer[index + 1] === '\n' ? 2 : 1));
+            const line = rawLine.trim();
+            if (!line) continue;
+            appendLog(line, classifyLine(line));
+            parseLine(line);
+          }
+        }
+      } catch (err) {
+        if (connected) appendLog('读取失败: ' + err.message, 'err');
+      }
+    }
+
+    async function sendCommand(command) {
+      const text = String(command || '').trim();
+      if (!text || !writer) return;
+      const encoder = new TextEncoder();
+      await writer.write(encoder.encode(text + '\n'));
+      appendLog('> ' + text, 'tx');
+    }
+
+    function parseLine(line) {
+      parseCanStatus(line);
+      parseLogStatus(line);
+      parseGripperStatus(line);
+      parseAutoId(line);
+      parseRxFrame(line);
+    }
+
+    function parseCanStatus(line) {
+      const m = line.match(/^\[CAN\]\s+started=(\d+)\s+state=(-?\d+)\s+tx_error=(\d+)\s+rx_error=(\d+).*bus_error=(\d+)/);
+      if (!m) return;
+      const started = Number(m[1]);
+      const state = Number(m[2]);
+      const txErr = Number(m[3]);
+      const rxErr = Number(m[4]);
+      const busErr = Number(m[5]);
+      els.canState.textContent = String(state);
+      els.txError.textContent = String(txErr);
+      els.rxError.textContent = String(rxErr);
+      els.busError.textContent = String(busErr);
+      let good = started === 1 && state === 1 && txErr === 0 && rxErr === 0 && busErr === 0;
+      els.canDot.className = 'dot ' + (good ? 'ok' : started ? 'warn' : 'bad');
+      els.canText.textContent = good ? '正常' : (started ? '有错误计数' : '未启动');
+      lastStatusAt = Date.now();
+    }
+
+    function parseLogStatus(line) {
+      const m = line.match(/^\[LOG\]\s+rxlog=(\d+)\s+txlog=(\d+)\s+diag=(\d+)\s+total_rx=(\d+)/);
+      if (!m) return;
+      els.totalRx.textContent = m[4];
+    }
+
+    function parseAutoId(line) {
+      const m = line.match(/\[AUTO\].*0x([0-9A-Fa-f]+)/);
+      if (!m) return;
+      els.motorId.textContent = '0x' + m[1].toUpperCase().padStart(3, '0');
+    }
+
+    function parseGripperStatus(line) {
+      const m = line.match(/^\[GRIPPER\]\s+id=0x([0-9A-Fa-f]+)\s+has=(\d+)\s+pos=([-\d.]+)deg\s+vel=([-\d.]+)rpm\s+current=([-\d.]+)A\s+motorT=([-\d.]+)C\s+mosT=([-\d.]+)C\s+err=0x([0-9A-Fa-f]+)/);
+      if (!m) return;
+      els.motorId.textContent = '0x' + m[1].toUpperCase().padStart(3, '0');
+      updatePosition(Number(m[3]));
+      els.velValue.textContent = Number(m[4]).toFixed(2) + ' rpm';
+      els.curValue.textContent = Number(m[5]).toFixed(2) + ' A';
+      els.motorTemp.textContent = Number(m[6]).toFixed(1) + ' C';
+      els.mosTemp.textContent = Number(m[7]).toFixed(1) + ' C';
+      els.errValue.textContent = '0x' + m[8].toUpperCase().padStart(2, '0');
+    }
+
+    function parseRxFrame(line) {
+      const m = line.match(/^\[RX\]\s+ID=0x([0-9A-Fa-f]+)\s+DLC=(\d+)\s+DATA=([0-9A-Fa-f ]+)/);
+      if (!m) return;
+      const id = parseInt(m[1], 16);
+      const bytes = m[3].trim().split(/\s+/).map(x => parseInt(x, 16));
+      if (id === 0x7ff && bytes.length >= 5 && bytes[0] === 0xff && bytes[1] === 0xff && bytes[2] === 0x01) {
+        const detected = (bytes[3] << 8) | bytes[4];
+        els.motorId.textContent = '0x' + detected.toString(16).toUpperCase().padStart(3, '0');
+      }
+      if ((bytes[0] >> 5) === 1 && bytes.length >= 8) {
+        const posMRad = signed16((bytes[1] << 8) | bytes[2]);
+        const posRad = posMRad / 500.0;
+        updatePosition(posRad * 180.0 / Math.PI);
+        const velRaw = signed16((bytes[3] << 4) | (bytes[4] >> 4));
+        const curRaw = signed16(((bytes[4] & 0x0f) << 8) | bytes[5]);
+        els.velValue.textContent = velRaw.toFixed(2) + ' rpm';
+        els.curValue.textContent = (curRaw / 100.0).toFixed(2) + ' A';
+        els.motorTemp.textContent = (signed8(bytes[6]) - 50).toFixed(1) + ' C';
+        els.mosTemp.textContent = (signed8(bytes[7]) - 50).toFixed(1) + ' C';
+      }
+      if ((bytes[0] >> 5) === 5 && bytes.length >= 6) {
+        const query = bytes[1];
+        const value = bytesToFloatBE(bytes.slice(2, 6));
+        if (query === 1) updatePosition(value * 180.0 / Math.PI);
+        if (query === 2) els.velValue.textContent = (value * 60.0 / (2.0 * Math.PI)).toFixed(2) + ' rpm';
+        if (query === 3) els.curValue.textContent = value.toFixed(2) + ' A';
+      }
+    }
+
+    function signed8(v) {
+      return v & 0x80 ? v - 0x100 : v;
+    }
+
+    function signed16(v) {
+      v &= 0xffff;
+      return v & 0x8000 ? v - 0x10000 : v;
+    }
+
+    function bytesToFloatBE(bytes) {
+      const buffer = new ArrayBuffer(4);
+      const view = new DataView(buffer);
+      bytes.forEach((b, i) => view.setUint8(i, b));
+      return view.getFloat32(0, false);
+    }
+
+    function updatePosition(deg) {
+      if (!Number.isFinite(deg)) return;
+      const clamped = Math.max(0, Math.min(4500, deg));
+      const pct = clamped / 4500 * 100;
+      els.posValue.textContent = deg.toFixed(2);
+      els.travelFill.style.width = pct.toFixed(2) + '%';
+    }
+
+    function updateTargetMark() {
+      const deg = Number(els.posInput.value);
+      const pct = Math.max(0, Math.min(4500, deg)) / 4500 * 100;
+      els.targetMark.style.left = pct.toFixed(2) + '%';
+    }
+
+    function syncPositionInputs(source) {
+      let value = Number(source.value);
+      if (!Number.isFinite(value)) value = 0;
+      value = Math.max(0, Math.min(4500, value));
+      els.posSlider.value = String(value);
+      els.posInput.value = String(value);
+      updateTargetMark();
+    }
+
+    async function sendPosition() {
+      syncPositionInputs(els.posInput);
+      const pos = Number(els.posInput.value);
+      const rpm = Number(els.speedInput.value);
+      const amp = Number(els.currentInput.value);
+      await sendCommand(`pos ${pos} ${rpm} ${amp}`);
+    }
+
+    function boot() {
+      setConnected(false);
+      updateTargetMark();
+      appendLog('打开页面后先点击“连接串口”，选择 CH340 对应的 COM 口。', 'sys');
+
+      document.querySelectorAll('[data-command]').forEach(btn => {
+        btn.addEventListener('click', () => sendCommand(btn.dataset.command));
+      });
+      document.querySelectorAll('[data-pos]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          els.posInput.value = btn.dataset.pos;
+          syncPositionInputs(els.posInput);
+          await sendPosition();
+        });
+      });
+
+      els.connectBtn.addEventListener('click', connectSerial);
+      els.disconnectBtn.addEventListener('click', disconnectSerial);
+      els.clearLogBtn.addEventListener('click', () => els.log.textContent = '');
+      els.copyLogBtn.addEventListener('click', () => navigator.clipboard.writeText(els.log.innerText || ''));
+      els.sendPosBtn.addEventListener('click', sendPosition);
+      els.sendSpeedBtn.addEventListener('click', () => sendCommand(`speed ${Number(els.speedCmdInput.value)} ${Number(els.currentInput.value) || 2}`));
+      els.sendCurrentBtn.addEventListener('click', () => sendCommand(`current ${Number(els.currentCmdInput.value)}`));
+      els.manualSendBtn.addEventListener('click', () => {
+        const command = els.manualCommand.value;
+        els.manualCommand.value = '';
+        sendCommand(command);
+      });
+      els.manualCommand.addEventListener('keydown', event => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          els.manualSendBtn.click();
+        }
+      });
+      document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && connected) {
+          sendCommand('halt');
+        }
+      });
+      els.posSlider.addEventListener('input', () => syncPositionInputs(els.posSlider));
+      els.posInput.addEventListener('input', () => syncPositionInputs(els.posInput));
+
+      setInterval(() => {
+        if (connected && Date.now() - lastStatusAt > 2500) {
+          sendCommand('status');
+        }
+      }, 3000);
+    }
+
+    boot();
+  </script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+build/
+managed_components/
+dependencies.lock
+sdkconfig.old
+*.zip
+野火小智*/
+
+.vscode/
+
+*.log
+*.tmp
